@@ -38,8 +38,11 @@
 import { PGlite } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { readFileSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
-const DIR = new URL("../migrations", import.meta.url).pathname;
+// fileURLToPath y no `.pathname`: en Windows `.pathname` da "/C:/…" y la ruta
+// acaba como "C:\C:\…". fileURLToPath funciona igual en Windows, macOS y Linux.
+const DIR = fileURLToPath(new URL("../migrations", import.meta.url));
 const db = new PGlite({ extensions: { pgcrypto } });
 
 // --- Stubs de lo que Supabase aporta y PGlite no ---------------------------
