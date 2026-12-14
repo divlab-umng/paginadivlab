@@ -2,7 +2,8 @@
 
 Contexto de proyecto para agentes de IA (Claude Code). Léelo antes de tocar código.
 
-> **Actualizado: agosto 2026**, tras el rediseño que eliminó el login del estudiante.
+> **Actualizado: diciembre 2026** (`0033` aplicada; `0032` pendiente). El
+> rediseño de fondo es de agosto 2026, cuando se eliminó el login del estudiante.
 > Si encuentras código o documentación que asuma que los estudiantes tienen cuenta,
 > está desactualizado: ese flujo se retiró. Ver "Rediseño de agosto 2026".
 
@@ -160,6 +161,35 @@ Estado: **julio 2026** — migrado de cuentas personales a identidad institucion
 8. **Cancelación sin penalidad**: no hay sistema de no-shows. Cancelar libera el cupo.
 9. **Correos**: al recibir la solicitud y al decidirla. Son *best-effort*: **un fallo
    de correo nunca puede tumbar una reserva**.
+10. **Aprobación automática por laboratorio** (`0032`, **pendiente de aplicar**
+    junto con las piezas 3–7). `laboratories.aprobacion_automatica`, `true` por
+    defecto para todos: si hay cupo, la reserva nace `aprobada` dentro del mismo
+    `FOR UPDATE` que controla el aforo. Manual es la excepción. El flujo
+    principal **no depende del correo**: el estudiante ve la confirmación y las
+    instrucciones en pantalla y en `/consulta`.
+    - El **walk-in por QR sigue naciendo `pendiente`** en cualquier modo:
+      anunciarse no es certificar presencia.
+    - El laboratorista puede **cancelar** una reserva aprobada, con motivo
+      obligatorio (`cancel_reservation_staff`), mientras la práctica no haya
+      terminado ni tenga asistencia registrada. Se cancela de a una persona;
+      `rechazada` queda solo para "nunca se aceptó".
+    - Aprobación automática = `status = 'aprobada'` y `decided_by` nulo.
+      Cancelada por el personal = `cancelled_by` no nulo (sin FK a propósito:
+      sería la tercera FK hacia `profiles` y PostgREST no sabría cuál usar).
+
+    **Correos con aprobación automática** (decididos en diciembre de 2026):
+
+    | Momento | Automático | Manual |
+    |---|---|---|
+    | Crear la reserva | **Solo al líder**, uno por solicitud, con franjas e instrucciones | Al laboratorista (aviso de solicitud) |
+    | Aprobar / rechazar | — | Al estudiante de esa fila |
+    | Cancela el personal | Al estudiante de esa fila, con motivo | Igual |
+    | Cancela el estudiante / walk-in | Nada | Nada |
+    | **Jefe** | **Nunca** | **Nunca** |
+
+    Solo al líder para no gastar el cupo de Resend (100 al día) en
+    confirmaciones y que siempre quede margen para los avisos de cancelación.
+    Los integrantes ven las instrucciones en `/consulta`.
 
 Los valores de los puntos 4 a 7 viven en **constantes al inicio de cada función SQL**
 (`c_ventana_dias`, `c_antelacion`, `c_max_franjas`) para que cambiarlos sea editar
@@ -231,12 +261,23 @@ se conservan como *foto histórica* de lo que se escribió en el formulario.
 | RPC | Qué hace |
 |---|---|
 | `lab_sessions_public(lab_code, from, to)` | Materializa y devuelve las franjas de un lab con cupo y si son reservables. |
-| `request_reservations_public(session_ids[], subject_id, nombre, correo, código)` | **El que usa la UI.** Crea varias reservas; tolera fallos parciales. |
-| `request_reservation_public(...)` | Versión de una sola franja (0009). Se conserva; la UI ya no la usa. |
-| `lookup_reservations_public(código, correo)` | Consulta sin cuenta. Exige ambos datos. |
-| `cancel_reservation_public(id, código, correo)` | Cancela sin cuenta. |
-| `upsert_student(código, nombre, correo)` | Resuelve/crea el estudiante canónico y normaliza. |
-| `ensure_sessions(lab_id, from, to)` | Materializa sesiones (idempotente). |
+| `oferta_de_carrera(program_id)` | Materias y laboratorios de una carrera (cascada del wizard). |
+| `request_group_reservations_public(session_ids[], subject_id, nombre, correo, código, miembros, consent, program_id, material)` | **El que usa la UI** (versión vigente en `0031`; `0032` le añade `estado`). Una o varias franjas, individual o en grupo; tolera fallos parciales. |
+| `lookup_reservations_public(código, correo)` | Consulta sin cuenta. Exige ambos datos. Con `0032` devuelve además instrucciones de ingreso y motivo. |
+| `cancel_reservation_public(id, código, correo)` | Cancela su propio cupo sin cuenta. |
+| `cancel_group_reservation_public(id, código, correo)` | El líder cancela el grupo completo. |
+| `request_walk_in_public(...)` | Se anuncia desde el QR de la puerta. Siempre nace `pendiente`. |
+| `reservation_notification_targets(reservation_ids[])` | A quién avisar de una solicitud. Abierta a `anon`: ver deuda técnica. |
+
+**Retiradas (cerradas a todos los roles en `0033`, se conservan en la BD):**
+`request_reservations_public` y `request_reservation_public` (anteriores a `0018`:
+reservaban **sin** autorización de datos), `request_reservation` y
+`cancel_reservation` (flujo con cuenta de `0001`). Ninguna se llama desde la app.
+
+**Internas (cerradas a todos en `0033`):** `upsert_student` y `ensure_sessions`.
+Solo se invocan dentro de RPCs `SECURITY DEFINER`, que corren como su dueño. Con
+`upsert_student` abierta, cualquiera podía sobrescribir el correo de un
+estudiante y desviar sus avisos a otro buzón.
 
 **Personal (`authenticated`):**
 
@@ -249,9 +290,11 @@ se conservan como *foto histórica* de lo que se escribió en el formulario.
 | `mark_attendance_by_code(session_id, código)` | **Escáner.** Marca a UNO por código de carné. |
 | `mark_session_attendance(session_id, ausentes[])` | Cierra el registro de la sesión completa. |
 | `student_lab_hours(código, from, to)` | Horas de un estudiante por lab y semestre. |
+| `cancel_reservation_staff(id, motivo)` | **0032, pendiente de aplicar.** Cancela una reserva pendiente o aprobada con motivo obligatorio, que el estudiante ve en `/consulta`. |
+| `set_lab_approval_mode(lab_id, automática)` | **0032, pendiente de aplicar.** Aprobación automática o manual por laboratorio. |
 
-`cancel_reservation` y `request_reservation` (versiones autenticadas de `0001`)
-siguen en la BD pero **ya no se usan** desde la app.
+**Todas las funciones del personal llevan `revoke all … from public, anon` +
+`grant execute … to authenticated`** (`0033`). Ver la trampa 13.
 
 ### Vistas
 
@@ -282,6 +325,16 @@ Activa en todas las tablas. Helpers: `user_role()`, `is_jefe()`, `is_lab_admin(l
   `block_sessions`, `subjects`, `subject_labs`) y **ejecutar** los RPCs públicos.
 - `anon` **NO** puede leer `reservations` ni `students` (datos personales). El
   seguimiento pasa por `lookup_reservations_public`.
+- `anon` **NO** puede ejecutar ninguna función del personal (`0033`). Verificado
+  en producción el 13 de diciembre de 2026: con `anon_puede = true` solo quedan
+  las 8 públicas de la app, `session_occupancy`, los helpers `is_jefe` /
+  `is_lab_admin` / `user_role` y las funciones de trigger.
+- Los helpers **sí** siguen abiertos a `anon` a propósito: las políticas RLS se
+  evalúan con el rol de quien consulta, y quitárselos convertiría una lectura
+  vacía del catálogo en `permission denied`.
+- `profiles`: RLS sin políticas de INSERT ni DELETE (los perfiles solo nacen en
+  `handle_new_user`). El UPDATE de `role` lo frena `guard_role_change`. Falta
+  cerrar los privilegios de tabla: ver `0034` en *Próximo paso sugerido*.
 
 ---
 
@@ -320,6 +373,17 @@ Activa en todas las tablas. Helpers: `user_role()`, `is_jefe()`, `is_lab_admin(l
 | `0029_oferta_academica` | Oferta carrera × materia × laboratorio (trigger que valida la combinación). |
 | `0030_seed_cuatro_labs` | Cuatro laboratorios nuevos con su oferta. |
 | `0031_material_requerido` | `reservations.material_requerido` (nota libre, ≤ 500) + `p_material` en `request_group_reservations_public`. |
+| `0032_aprobacion_automatica` | **PENDIENTE DE APLICAR**, junto con el código de las piezas 3–7 (wizard, `/consulta`, correos, panel). Aprobación automática por laboratorio, `cancel_reservation_staff`, `set_lab_approval_mode` e instrucciones y motivo en `/consulta`. |
+| `0033_cerrar_anon` | **APLICADA en producción el 13 de diciembre de 2026.** `is_jefe()` sin `NULL`, `guard_role_change` solo para la API, y funciones del personal cerradas a `anon`. |
+
+> **Orden real: `0033` se aplicó ANTES que `0032`.** Es seguro en cualquier
+> orden: `0033` recorre los permisos por nombre en `pg_proc` (si las funciones
+> de `0032` no existen, no aparecen) y `0032` trae su propio
+> `revoke … from public, anon`. `cerrar_anon.test.mjs` prueba ese orden.
+>
+> **Al aplicar `0032`**, repetir la consulta de permisos de la sección de
+> verificación de `0033`. Con `anon_puede = true` deben seguir quedando solo las
+> públicas, los helpers y los triggers.
 
 Se aplican **pegando el archivo completo en el SQL Editor de Supabase**, en orden.
 No hay CLI enlazada (`supabase/config.toml` no existe).
@@ -541,12 +605,15 @@ lib/
   politica-datos.ts                 versión, responsable y texto del consentimiento
   material-requerido.ts             tope (500) y normalización de la nota de material
 proxy.ts                            raíz (convención Next 16, era middleware.ts)
-supabase/migrations/                0001 … 0031
+supabase/migrations/                0001 … 0033
 supabase/pruebas/                   scripts de diagnóstico (NO son migraciones)
   diagnostico_migraciones.sql       qué migraciones están realmente aplicadas
   diagnostico_correos.sql           por qué un laboratorista no recibe avisos
   sesion_de_prueba.sql              sesión inminente para probar el escáner
-  walk_in.test.mjs                  banco de pruebas en PGlite (37 casos)
+  walk_in.test.mjs                  banco PGlite: walk-in, oferta (45 casos)
+  material_requerido.test.mjs       banco PGlite de 0031 (15)
+  aprobacion_automatica.test.mjs    banco PGlite de 0032 (50)
+  cerrar_anon.test.mjs              banco PGlite de 0033 (113), incl. orden 0033 → 0032
 .github/workflows/keep-alive.yml    evita que Supabase pause el proyecto Free
 ```
 
@@ -779,6 +846,41 @@ migración que las corrigió.
     reportar el Excel del jefe. Y ojo con el efecto colateral: una sesión ancha
     también **agota el aforo del día entero**, porque el cupo es por sesión.
 
+13. **Las funciones del personal estuvieron abiertas a `anon` (cerrado en
+    `0033`).** Dos fallos que, juntos, dejaban a cualquiera con la llave
+    publishable, **sin sesión**, aprobar reservas, ver asistentes con sus
+    códigos o llamar a `set_user_role(<su uuid>, 'jefe')`:
+
+    - **`is_jefe()` devolvía `NULL` sin sesión, no `false`.** La guarda típica
+      `if not (public.is_lab_admin(x) or public.is_jefe()) then raise …` evalúa
+      `not (false or NULL)` = `NULL`, **el `IF` no entra** y la función sigue.
+      Lógica de tres valores: cualquier condición de permiso que pueda dar
+      `NULL` hay que envolverla en `coalesce(…, false)`. `user_role()` sigue
+      devolviendo `NULL` sin sesión (el enum no tiene un valor "sin rol").
+    - **`grant execute … to authenticated` no quita nada.** Postgres da
+      `EXECUTE` a `PUBLIC` al crear una función, y `anon` lo hereda. **Toda
+      función nueva del personal lleva:**
+
+      ```sql
+      revoke all on function public.mi_funcion(...) from public, anon;
+      grant execute on function public.mi_funcion(...) to authenticated;
+      ```
+
+      El `revoke` a `anon` solo sirve si también se quita a `public`. La prueba
+      de una migración nueva debe comprobar `has_function_privilege('anon', …)`.
+
+    `guard_role_change` distingue la API del SQL Editor por
+    `request.jwt.claims` (solo lo fija PostgREST; `NULL` y `''` cuentan como
+    "no viene de la API"). Así, desde el SQL Editor se puede seguir cambiando
+    roles a mano: antes eso funcionaba **solo** gracias al mismo fallo.
+
+    **Mejora posible:** `alter default privileges in schema public revoke
+    execute on functions from public, anon;` haría que las funciones nuevas
+    nacieran cerradas, en vez de depender de acordarse del `revoke`. Las
+    públicas ya tienen su `grant … to anon` explícito. Antes de aplicarlo,
+    confirmar con qué rol se crean las funciones desde el SQL Editor (el
+    default privilege es por rol creador) y probarlo en PGlite.
+
 ---
 
 ## Cómo verificar cambios de SQL sin tocar producción
@@ -793,9 +895,31 @@ npm i -D @electric-sql/pglite        # NO está en package.json a propósito:
 node supabase/pruebas/walk_in.test.mjs
 ```
 
-Sale 0 si todo pasa. Hoy cubre 37 comprobaciones: aforo sin sobrecupo,
+Sale 0 si todo pasa. Hoy cubre 45 comprobaciones: aforo sin sobrecupo,
 autorización por laboratorio, no duplicar, que el comodín no se filtre al
 calendario del estudiante y que las horas acreditadas sean realistas.
+
+Hay cuatro bancos (ver *Estructura de carpetas*). **Cada uno reproduce todas
+las migraciones**, así que una migración nueva se prueba en los cuatro: córrelos
+todos y por separado, mirando el código de salida de cada uno.
+
+```
+node supabase/pruebas/walk_in.test.mjs
+node supabase/pruebas/material_requerido.test.mjs
+node supabase/pruebas/aprobacion_automatica.test.mjs
+node supabase/pruebas/cerrar_anon.test.mjs
+```
+
+> No encadenes `node … | tail && git commit`: el `&&` evalúa a `tail`, no a
+> `node`, y el commit se haría aunque la prueba falle.
+
+Para probar **permisos** de verdad, `cerrar_anon.test.mjs` hace
+`set role anon` y llama a las funciones. Ojo: dentro de ese bloque, cualquier
+`INSERT` directo de preparación (sesiones, bloques) también se ejecuta como
+`anon` y se niega. Prepara los datos antes de cambiar de rol.
+
+**Rutas en Windows:** `fileURLToPath(new URL("../migrations", import.meta.url))`,
+nunca `.pathname`, que en Windows da `/C:/…`.
 
 > **Correr la migración no es probarla.** `create or replace function` valida la
 > sintaxis, no que los alias existan: una función se instala en verde y revienta
@@ -857,9 +981,12 @@ confirma que Excel lo aceptará.
   aviso (escapada). Se guarda en todas las filas de un grupo. El RPC la limpia
   (blanco → `NULL`) y la recorta a 500 aunque el navegador no lo haga. Banco:
   `supabase/pruebas/material_requerido.test.mjs` (15 casos).
-- **Banco de pruebas sobre Postgres real** (`supabase/pruebas/walk_in.test.mjs`):
-  37 comprobaciones que reproducen todas las migraciones en PGlite y ejecutan
-  los RPC. Nació de una caída en producción; ver la trampa 3-bis.
+- **Bancos de pruebas sobre Postgres real** (`supabase/pruebas/*.test.mjs`):
+  cuatro bancos que reproducen todas las migraciones en PGlite y ejecutan los
+  RPC. Nacieron de una caída en producción; ver la trampa 3-bis.
+- **Funciones del personal cerradas a `anon`** (`0033`, aplicada el 13 de
+  diciembre de 2026 y verificada con la consulta de permisos y pruebas
+  manuales). Ver la trampa 13.
 - **Correos operativos**: `labs.innovalaboratories.org` verificado en Resend con
   **SPF, DKIM y DMARC publicados** y entregas confirmadas a destinatarios externos.
 - **Desplegado en Vercel** sobre el mismo dominio del remitente.
@@ -896,10 +1023,61 @@ confirma que Excel lo aceptará.
 - **Llaves legacy de Supabase todavía activas** (se retiran a comienzos de 2027).
   La app ya no las usa; falta desactivarlas tras un par de semanas estable y
   agregar *Preview* a la variable en Vercel. Ver *Llaves de Supabase*.
+- **Privilegios de tabla de `profiles` sin cerrar** → `0034`, el siguiente
+  paso de seguridad (ver *Próximo paso sugerido*).
+- **`reservation_notification_targets` está abierta a `anon`** y devuelve los
+  correos del personal a partir de ids de reserva. Bajo riesgo: un UUID de
+  reserva no se adivina, y solo lo tiene quien acaba de reservar. Pero conviene
+  moverla al servidor (resolver destinatarios sin exponer el RPC a `anon`).
+- **Acaparamiento de cupos** (con `0032`): sin filtro humano, un estudiante
+  puede pedir 10 franjas por solicitud y no hay tope total de reservas activas.
+  Vigilarlo en el piloto. Mitigación posible: máximo de reservas activas por
+  estudiante y laboratorio.
+- **Las solicitudes pendientes de prácticas que ya pasaron no caducan.** En
+  diciembre de 2026 había pendientes de noviembre en la bandeja. Ensucian la
+  bandeja y las métricas de "pendientes". Evaluar una limpieza automática (por
+  ejemplo, pasarlas a un estado final al terminar la franja). Es distinto,
+  aunque relacionado, con lo de los walk-ins anunciados que no se confirman
+  (ver *Walk-in, mejoras identificadas*).
+- **Métricas del dashboard con aprobación automática** (`0032`): "pendientes" y
+  "rechazadas" pierden sentido en los labs automáticos, y la señal nueva es
+  "canceladas por el laboratorio" (`cancelled_by`). Ajuste del dashboard
+  pendiente, en una pieza aparte.
 
 ---
 
 ## Próximo paso sugerido
+
+**Seguridad: `0034`, privilegios de tabla de `profiles`.** Ni `anon` ni un
+autenticado común pueden escalar de rol, pero quedan dos huecos:
+
+- El **jefe** puede hacer `UPDATE` de `role` directamente en la tabla, sin pasar
+  por `set_user_role`, y saltarse sus reglas: no cambiarse su propio rol y
+  limpiar `lab_admins` cuando alguien deja de ser laboratorista.
+- **Cualquier autenticado** puede editar `email`, `full_name` y
+  `staff_requested_at` de su propia fila. `email` es a donde van los avisos.
+
+La app **nunca escribe** en `profiles` (solo `select`), así que la propuesta es
+`revoke insert, update, delete, truncate … from public, anon, authenticated` y
+dejar solo `select` a `authenticated`. Antes de revocar `select` a `anon`:
+
+- Revisar si alguna política RLS de otras tablas, **sobre todo las del catálogo
+  que lee `/reservar`** (`laboratories`, `schedule_blocks`, `block_sessions`,
+  `subjects`, `subject_labs`, la oferta), consulta `profiles` **directamente**
+  y no a través de funciones `SECURITY DEFINER`. Si alguna lo hace, revocar
+  rompería el flujo público.
+- La prueba de `0034` debe incluir el **flujo público completo como `anon`**,
+  además de los INSERT/UPDATE negados (`role` y `email`, como `anon`, como
+  autenticado y como jefe).
+
+**Aprobación automática: piezas 3 a 7**, que se despliegan junto con `0032`:
+(3) server action de `/reservar` y correo al líder; (4) confirmación del wizard
+con instrucciones; (5) `/consulta` con "Confirmada", instrucciones y motivo; (6)
+cancelación desde el panel e interruptor del modo en `/panel/horarios`; (7)
+documentación. Después, evaluar que la portada del laboratorista sea "Hoy"
+(sesiones del día, asistencia y escáner) en vez de la bandeja.
+
+**Login con Google** (en pausa desde diciembre de 2026): plan hecho, sin código.
 
 **Operativo (lo que bloquea el piloto hoy):** que cada laboratorio con oferta
 académica tenga **laboratorista asignado y bloques publicados**. Sin bloques el
