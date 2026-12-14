@@ -367,6 +367,9 @@ begin
 end;
 $$;
 
+-- Solo personal. `grant to authenticated` NO basta: Postgres da EXECUTE a
+-- PUBLIC por defecto, y anon lo hereda (ver 0033 y la trampa en AGENTS.md).
+revoke all on function public.cancel_reservation_staff(uuid, text) from public, anon;
 grant execute on function public.cancel_reservation_staff(uuid, text) to authenticated;
 
 -- ============================================================================
@@ -396,6 +399,7 @@ begin
 end;
 $$;
 
+revoke all on function public.set_lab_approval_mode(uuid, boolean) from public, anon;
 grant execute on function public.set_lab_approval_mode(uuid, boolean) to authenticated;
 
 -- ============================================================================

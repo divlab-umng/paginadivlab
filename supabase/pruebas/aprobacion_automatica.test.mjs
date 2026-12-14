@@ -142,6 +142,11 @@ check("anon puede solicitar (GRANT tras el DROP)", perm.sol_anon === true);
 check("anon puede consultar (GRANT tras el DROP)", perm.look_anon === true);
 check("authenticated puede cancelar como personal", perm.canc_auth === true);
 check("authenticated puede cambiar el modo", perm.modo_auth === true);
+const [cerr] = await q(`select
+  has_function_privilege('anon', 'public.cancel_reservation_staff(uuid, text)', 'execute') as canc,
+  has_function_privilege('anon', 'public.set_lab_approval_mode(uuid, boolean)', 'execute') as modo`);
+check("anon NO puede cancelar como personal", cerr.canc === false);
+check("anon NO puede cambiar el modo", cerr.modo === false);
 
 // ============================================================================
 // 2. Laboratorio automático
