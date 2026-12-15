@@ -2,7 +2,7 @@
 
 Contexto de proyecto para agentes de IA (Claude Code). Léelo antes de tocar código.
 
-> **Actualizado: diciembre 2026** (`0033` aplicada; `0032` pendiente). El
+> **Actualizado: diciembre 2026** (`0033` y `0034` aplicadas; `0032` pendiente). El
 > rediseño de fondo es de agosto 2026, cuando se eliminó el login del estudiante.
 > Si encuentras código o documentación que asuma que los estudiantes tienen cuenta,
 > está desactualizado: ese flujo se retiró. Ver "Rediseño de agosto 2026".
@@ -362,9 +362,11 @@ Activa en todas las tablas. Helpers: `user_role()`, `is_jefe()`, `is_lab_admin(l
 - Los helpers **sí** siguen abiertos a `anon` a propósito: las políticas RLS se
   evalúan con el rol de quien consulta, y quitárselos convertiría una lectura
   vacía del catálogo en `permission denied`.
-- `profiles`: RLS sin políticas de INSERT ni DELETE (los perfiles solo nacen en
-  `handle_new_user`). El UPDATE de `role` lo frena `guard_role_change`. Falta
-  cerrar los privilegios de tabla: ver `0034` en *Próximo paso sugerido*.
+- `profiles` (`0034`): **solo lectura** para `authenticated` y nada para
+  `anon`; la única política es `profiles_select`. Los perfiles nacen en
+  `handle_new_user` y el rol cambia solo por `set_user_role`, ambas
+  `SECURITY DEFINER`. `guard_role_change` queda como segunda barrera.
+  Verificado en producción el 14 de diciembre de 2026.
 
 ---
 
@@ -405,7 +407,7 @@ Activa en todas las tablas. Helpers: `user_role()`, `is_jefe()`, `is_lab_admin(l
 | `0031_material_requerido` | `reservations.material_requerido` (nota libre, ≤ 500) + `p_material` en `request_group_reservations_public`. |
 | `0032_aprobacion_automatica` | **PENDIENTE DE APLICAR**, junto con el código de las piezas 3–7 (wizard, `/consulta`, correos, panel). Aprobación automática por laboratorio, `cancel_reservation_staff`, `set_lab_approval_mode` e instrucciones y motivo en `/consulta`. |
 | `0033_cerrar_anon` | **APLICADA en producción el 13 de diciembre de 2026.** `is_jefe()` sin `NULL`, `guard_role_change` solo para la API, y funciones del personal cerradas a `anon`. |
-| `0034_cerrar_profiles` | **PENDIENTE DE APLICAR.** `profiles` solo lectura para `authenticated` y nada para `anon` (se elimina `profiles_update`); funciones nuevas de `postgres` nacen sin `EXECUTE` para `PUBLIC`. Se puede aplicar antes que `0032`. |
+| `0034_cerrar_profiles` | **APLICADA en producción el 14 de diciembre de 2026.** `profiles` solo lectura para `authenticated` y nada para `anon` (se elimina `profiles_update`); funciones nuevas de `postgres` nacen sin `EXECUTE` para `PUBLIC`. Aplicada antes que `0032`. |
 
 > **Orden real: `0033` se aplicó ANTES que `0032`.** Es seguro en cualquier
 > orden: `0033` recorre los permisos por nombre en `pg_proc` (si las funciones
@@ -1068,6 +1070,10 @@ confirma que Excel lo aceptará.
 - **Funciones del personal cerradas a `anon`** (`0033`, aplicada el 13 de
   diciembre de 2026 y verificada con la consulta de permisos y pruebas
   manuales). Ver la trampa 13.
+- **`profiles` solo lectura y funciones nuevas cerradas por defecto** (`0034`,
+  aplicada el 14 de diciembre de 2026). Verificada con las consultas a)–e) de
+  la migración (42 funciones, permisos de `anon` sin cambios) y a mano en el
+  panel, `/dashboard/personal`, el calendario de `/reservar` y `/consulta`.
 - **Correos operativos**: `labs.innovalaboratories.org` verificado en Resend con
   **SPF, DKIM y DMARC publicados** y entregas confirmadas a destinatarios externos.
 - **Desplegado en Vercel** sobre el mismo dominio del remitente.
@@ -1117,8 +1123,6 @@ confirma que Excel lo aceptará.
 - **Llaves legacy de Supabase todavía activas** (se retiran a comienzos de 2027).
   La app ya no las usa; falta desactivarlas tras un par de semanas estable y
   agregar *Preview* a la variable en Vercel. Ver *Llaves de Supabase*.
-- **Privilegios de tabla de `profiles` sin cerrar** → `0034`, el siguiente
-  paso de seguridad (ver *Próximo paso sugerido*).
 - **`reservation_notification_targets` está abierta a `anon`** y devuelve los
   correos del personal a partir de ids de reserva. Bajo riesgo: un UUID de
   reserva no se adivina, y solo lo tiene quien acaba de reservar. Pero conviene
@@ -1141,28 +1145,6 @@ confirma que Excel lo aceptará.
 ---
 
 ## Próximo paso sugerido
-
-**Seguridad: `0034`, privilegios de tabla de `profiles`.** Ni `anon` ni un
-autenticado común pueden escalar de rol, pero quedan dos huecos:
-
-- El **jefe** puede hacer `UPDATE` de `role` directamente en la tabla, sin pasar
-  por `set_user_role`, y saltarse sus reglas: no cambiarse su propio rol y
-  limpiar `lab_admins` cuando alguien deja de ser laboratorista.
-- **Cualquier autenticado** puede editar `email`, `full_name` y
-  `staff_requested_at` de su propia fila. `email` es a donde van los avisos.
-
-La app **nunca escribe** en `profiles` (solo `select`), así que la propuesta es
-`revoke insert, update, delete, truncate … from public, anon, authenticated` y
-dejar solo `select` a `authenticated`. Antes de revocar `select` a `anon`:
-
-- Revisar si alguna política RLS de otras tablas, **sobre todo las del catálogo
-  que lee `/reservar`** (`laboratories`, `schedule_blocks`, `block_sessions`,
-  `subjects`, `subject_labs`, la oferta), consulta `profiles` **directamente**
-  y no a través de funciones `SECURITY DEFINER`. Si alguna lo hace, revocar
-  rompería el flujo público.
-- La prueba de `0034` debe incluir el **flujo público completo como `anon`**,
-  además de los INSERT/UPDATE negados (`role` y `email`, como `anon`, como
-  autenticado y como jefe).
 
 **Aprobación automática: piezas 3 a 7**, que se despliegan junto con `0032`:
 (3) server action de `/reservar` y correo al líder; (4) confirmación del wizard
