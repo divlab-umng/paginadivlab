@@ -405,6 +405,7 @@ Activa en todas las tablas. Helpers: `user_role()`, `is_jefe()`, `is_lab_admin(l
 | `0031_material_requerido` | `reservations.material_requerido` (nota libre, ≤ 500) + `p_material` en `request_group_reservations_public`. |
 | `0032_aprobacion_automatica` | **PENDIENTE DE APLICAR**, junto con el código de las piezas 3–7 (wizard, `/consulta`, correos, panel). Aprobación automática por laboratorio, `cancel_reservation_staff`, `set_lab_approval_mode` e instrucciones y motivo en `/consulta`. |
 | `0033_cerrar_anon` | **APLICADA en producción el 13 de diciembre de 2026.** `is_jefe()` sin `NULL`, `guard_role_change` solo para la API, y funciones del personal cerradas a `anon`. |
+| `0034_cerrar_profiles` | **PENDIENTE DE APLICAR.** `profiles` solo lectura para `authenticated` y nada para `anon` (se elimina `profiles_update`); funciones nuevas de `postgres` nacen sin `EXECUTE` para `PUBLIC`. Se puede aplicar antes que `0032`. |
 
 > **Orden real: `0033` se aplicó ANTES que `0032`.** Es seguro en cualquier
 > orden: `0033` recorre los permisos por nombre en `pg_proc` (si las funciones
@@ -636,7 +637,7 @@ lib/
   politica-datos.ts                 versión, responsable y texto del consentimiento
   material-requerido.ts             tope (500) y normalización de la nota de material
 proxy.ts                            raíz (convención Next 16, era middleware.ts)
-supabase/migrations/                0001 … 0033
+supabase/migrations/                0001 … 0034
 supabase/pruebas/                   scripts de diagnóstico (NO son migraciones)
   diagnostico_migraciones.sql       qué migraciones están realmente aplicadas
   diagnostico_correos.sql           por qué un laboratorista no recibe avisos
@@ -645,6 +646,7 @@ supabase/pruebas/                   scripts de diagnóstico (NO son migraciones)
   material_requerido.test.mjs       banco PGlite de 0031 (15)
   aprobacion_automatica.test.mjs    banco PGlite de 0032 (50)
   cerrar_anon.test.mjs              banco PGlite de 0033 (113), incl. orden 0033 → 0032
+  cerrar_profiles.test.mjs          banco PGlite de 0034, escenario de producción y peor caso
 .github/workflows/keep-alive.yml    evita que Supabase pause el proyecto Free
 ```
 
@@ -936,12 +938,28 @@ migración que las corrigió.
     "no viene de la API"). Así, desde el SQL Editor se puede seguir cambiando
     roles a mano: antes eso funcionaba **solo** gracias al mismo fallo.
 
-    **Mejora posible:** `alter default privileges in schema public revoke
-    execute on functions from public, anon;` haría que las funciones nuevas
-    nacieran cerradas, en vez de depender de acordarse del `revoke`. Las
-    públicas ya tienen su `grant … to anon` explícito. Antes de aplicarlo,
-    confirmar con qué rol se crean las funciones desde el SQL Editor (el
-    default privilege es por rol creador) y probarlo en PGlite.
+    **Desde `0034`, toda función nueva creada por `postgres` nace sin
+    `EXECUTE` para `PUBLIC`** (y por tanto sin `anon`), en vez de depender de
+    acordarse del `revoke`. `postgres` es el rol del SQL Editor (verificado en
+    producción). Lo que implica:
+
+    - Cada función nueva necesita su `grant execute` explícito: `to anon,
+      authenticated` si es pública, `to authenticated` si es del personal.
+      Sin él, **nadie** de la API la puede llamar (en producción no hay
+      default por esquema que le dé nada a `authenticated`).
+    - Un `drop function` + `create` (trampa 3) también la deja cerrada: hay
+      que volver a otorgar.
+    - **Incluye las funciones de extensiones instaladas después**, si las
+      instala `postgres`. Si una extensión nueva se usa en una política RLS, o
+      la llama `anon`/`authenticated`, hay que otorgarle `EXECUTE` explícito o
+      la consulta fallará con `permission denied`.
+    - Un helper nuevo que use una política RLS leída por `anon` (como
+      `is_jefe`) necesita `grant execute … to anon`, o una lectura del
+      catálogo pasaría de "vacía" a `permission denied`.
+
+    El `revoke … from public` va **sin** `in schema`: el `EXECUTE` a `PUBLIC`
+    es un default global de Postgres, y un default por esquema solo puede
+    añadir privilegios, no quitar uno global.
 
 ---
 
@@ -961,7 +979,7 @@ Sale 0 si todo pasa. Hoy cubre 45 comprobaciones: aforo sin sobrecupo,
 autorización por laboratorio, no duplicar, que el comodín no se filtre al
 calendario del estudiante y que las horas acreditadas sean realistas.
 
-Hay cuatro bancos (ver *Estructura de carpetas*). **Cada uno reproduce todas
+Hay cinco bancos (ver *Estructura de carpetas*). **Cada uno reproduce todas
 las migraciones**, así que una migración nueva se prueba en los cuatro: córrelos
 todos y por separado, mirando el código de salida de cada uno.
 
@@ -970,6 +988,7 @@ node supabase/pruebas/walk_in.test.mjs
 node supabase/pruebas/material_requerido.test.mjs
 node supabase/pruebas/aprobacion_automatica.test.mjs
 node supabase/pruebas/cerrar_anon.test.mjs
+node supabase/pruebas/cerrar_profiles.test.mjs
 ```
 
 > No encadenes `node … | tail && git commit`: el `&&` evalúa a `tail`, no a
@@ -1044,7 +1063,7 @@ confirma que Excel lo aceptará.
   (blanco → `NULL`) y la recorta a 500 aunque el navegador no lo haga. Banco:
   `supabase/pruebas/material_requerido.test.mjs` (15 casos).
 - **Bancos de pruebas sobre Postgres real** (`supabase/pruebas/*.test.mjs`):
-  cuatro bancos que reproducen todas las migraciones en PGlite y ejecutan los
+  cinco bancos que reproducen todas las migraciones en PGlite y ejecutan los
   RPC. Nacieron de una caída en producción; ver la trampa 3-bis.
 - **Funciones del personal cerradas a `anon`** (`0033`, aplicada el 13 de
   diciembre de 2026 y verificada con la consulta de permisos y pruebas

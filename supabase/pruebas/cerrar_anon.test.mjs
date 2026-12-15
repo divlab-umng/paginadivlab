@@ -322,7 +322,10 @@ await db.close();
 console.log("── B. Orden de producción: …0031 → 0033 → 0032");
 const orden = todos.filter((f) => f !== "0032_aprobacion_automatica.sql");
 orden.splice(orden.indexOf("0033_cerrar_anon.sql") + 1, 0, "0032_aprobacion_automatica.sql");
-check("orden calculado", orden.slice(-2).join(" → ") === "0033_cerrar_anon.sql → 0032_aprobacion_automatica.sql",
+// Se compara la posición relativa, no las últimas del arreglo: las migraciones
+// posteriores (0034…) quedan detrás y no cambian lo que se prueba aquí.
+check("orden calculado: 0032 justo después de 0033",
+      orden.indexOf("0032_aprobacion_automatica.sql") === orden.indexOf("0033_cerrar_anon.sql") + 1,
       orden.slice(-3).join(" → "));
 const dbB = await montar(orden);
 check("0033 se aplica sin las funciones de 0032, y 0032 después", true);
