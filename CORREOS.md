@@ -42,34 +42,33 @@ Con esto confirmas que la clave, la librería y las plantillas funcionan.
 
 ---
 
-## Etapa 2 — Que llegue a todo el mundo (requiere la OFITIC)
+## Etapa 2 — Que llegue a todo el mundo (dominio propio, ya hecho)
 
 Para enviar a cualquier `@unimilitar.edu.co` hay que verificar un dominio en
-Resend. Se hace agregando registros DNS, y esos los controla la OFITIC.
-
-**Lo que debes pedirles.** En Resend, **Domains → Add Domain**, escribe el
-dominio o subdominio (recomendado algo como `labs.unimilitar.edu.co`, para no
-tocar el correo institucional principal). Resend te mostrará tres registros:
-
-| Tipo | Para qué |
-|---|---|
-| `MX` | recepción del subdominio |
-| `TXT` (SPF) | autoriza a Resend a enviar en nombre del dominio |
-| `TXT` (DKIM) | firma criptográfica de los mensajes |
-
-Envía esos valores a la OFITIC pidiendo que los agreguen. Cuando estén
-publicados, Resend marca el dominio como *Verified*.
+Resend. El proyecto usa su **dominio propio**, `labs.innovalaboratories.org`,
+verificado con SPF, DKIM, MX y DMARC. **Se queda así**: no depende de registros
+en el DNS de la universidad ni de ninguna otra dependencia. El paso a paso
+completo está en `DOMINIO-Y-CORREO.md`.
 
 **Usar un subdominio dedicado no es capricho:** si algo sale mal con la
-reputación de envío, el impacto queda acotado y no afecta al correo institucional.
+reputación de envío, el impacto queda acotado al subdominio.
 
-Una vez verificado, agrega la variable del remitente:
+El remitente se define con:
 
 ```
-EMAIL_FROM=Laboratorios UMNG <laboratorios@labs.unimilitar.edu.co>
+EMAIL_FROM=Laboratorios UMNG <laboratorios@labs.innovalaboratories.org>
 ```
 
 Vuelve a desplegar y usa otra vez **Enviar prueba** desde el panel.
+
+**Si los correos llegan a Spam en `@unimilitar.edu.co`:** es normal en un
+dominio joven, sin reputación. Se resuelve sin gestiones externas:
+
+- La entregabilidad **mejora con el uso**.
+- Pedir a los destinatarios (laboratoristas y estudiantes del piloto) que
+  marquen **"No es spam"**.
+- Con la **aprobación automática** el correo **no es crítico**: la confirmación
+  y las instrucciones se ven en pantalla y en `/consulta`.
 
 ---
 

@@ -417,11 +417,12 @@ sigue siendo automático.
 
 ## Sobre el dominio institucional
 
-Esto resuelve el problema hoy y sin depender de nadie, pero **es un puente, no
-el destino**. Un correo que llega desde `labs.innovalaboratories.org` para una
-plataforma oficial de la Universidad genera desconfianza razonable en el
-estudiante.
+**Decisión (diciembre de 2026): el dominio se queda en
+`innovalaboratories.org`.** Enviar desde `unimilitar.edu.co` exigiría publicar
+registros en el DNS de la universidad, y el proyecto no depende de nadie fuera
+de la División de Laboratorios.
 
-Cuando la OFITIC publique los registros en `labs.unimilitar.edu.co`, migrar es
-trivial: agregas ese dominio en Resend, cambias `EMAIL_FROM` y vuelves a
-desplegar. Nada más. Vale la pena mantener la solicitud viva en paralelo.
+Un dominio joven puede caer en Spam al principio. La entregabilidad mejora con
+el uso y con que los destinatarios marquen **"No es spam"**. Y con la
+aprobación automática el correo no es crítico: la confirmación y las
+instrucciones se ven en pantalla y en `/consulta`.
