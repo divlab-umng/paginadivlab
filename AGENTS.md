@@ -100,24 +100,54 @@ a una versión cuyo contenido ya no es el que aceptaron.
 
 ## Infraestructura y titularidad de cuentas
 
-Estado: **julio 2026** — migrado de cuentas personales a identidad institucional (`juans.vargas@unimilitar.edu.co`) como paso previo a la adopción formal por la UMNG.
+**Criterio de titularidad (decidido, diciembre 2026), para toda cuenta del
+proyecto:**
 
-- **Repositorio**: `github.com/divlab-umng/paginadivlab` (privado). Vive bajo la organización de GitHub `divlab-umng`, propiedad (por ahora) de la cuenta `VARGASBORDA-JS` con el correo institucional verificado y **2FA activo**. Antes estaba en `github.com/VARGASBORDA-JS/paginadivlab` (GitHub deja redirección automática desde la URL vieja).
-- **Supabase**: proyecto `reservas-labs-umng` (ref `fabvriqzqnhzxpxrunil`, región `us-east-1`) bajo la organización `divlab-umng` (tipo Educational, plan Free). La transferencia entre organizaciones **conservó URL y API keys**: `.env.local` no cambió.
+- **Dueño operativo:** el mantenedor, con su cuenta **institucional**
+  `juans.vargas@unimilitar.edu.co`.
+- **Segundo propietario:** `laboratorios@unimilitar.edu.co` (cuenta de la
+  División), como respaldo por si la cuenta del mantenedor se desactiva entre
+  contratos.
+- **Nunca** una cuenta personal (Gmail u otra) como dueña o como acceso.
+
+Estado de cada cuenta frente a ese criterio:
+
+- **Repositorio**: `github.com/divlab-umng/paginadivlab` (público, ver *Despliegue en producción*). Vive bajo la organización de GitHub `divlab-umng`, propiedad de la cuenta `VARGASBORDA-JS` con el correo institucional verificado y **2FA activo**. Antes estaba en `github.com/VARGASBORDA-JS/paginadivlab` (GitHub deja redirección automática desde la URL vieja). Falta: `laboratorios@` como segundo propietario de la organización.
+- **Supabase**: proyecto `reservas-labs-umng` (ref `fabvriqzqnhzxpxrunil`, región `us-east-1`) bajo la organización `divlab-umng` (tipo Educational, plan Free). La transferencia entre organizaciones **conservó URL y API keys**: `.env.local` no cambió. Falta: `laboratorios@` como segundo *Owner* de la organización.
 - **Vercel**: **desplegado desde agosto de 2026** en plan Hobby. Ver la sección
-  *Despliegue en producción*. La cuenta está a nombre personal
-  (`ingvargas081801@gmail.com`) con el correo institucional como secundario: es
-  la última pieza de infraestructura que falta pasar a la organización.
+  *Despliegue en producción*. **Vercel no lleva segundo propietario** (Hobby es
+  de un solo usuario y no vale la pena pagar Pro para esto). Vercel no guarda
+  nada irrecuperable: si se pierde la cuenta, se crea otra, se conecta el repo y
+  se cargan las variables de entorno. El respaldo real está en GitHub, Supabase
+  y el dominio, que sí llevan a `laboratorios@` como segundo propietario.
+  **Pendiente:** cambiar el correo de inicio de sesión de Vercel a la cuenta
+  institucional del mantenedor y quitar el Gmail personal. Las variables de
+  entorno de producción quedan documentadas (solo los nombres, nunca los
+  valores) en *Despliegue en producción*, para poder recrearla.
+- **Dominio** `innovalaboratories.org` (Cloudflare Registrar): **no cumple el
+  criterio todavía**. Pasa a la cuenta de Cloudflare del mantenedor con su
+  institucional, con `laboratorios@` como segundo miembro con rol de
+  administrador.
+- **Google Cloud** (login con Google, en pausa): se crea ya con el criterio.
+  Ver *Próximo paso sugerido*.
 
 **Nota operativa (plan Free de Supabase):** los proyectos se pausan tras 7 días de inactividad de la base de datos. La pausa **no borra datos**; se reanuda desde el dashboard ("Resume project"). **Mitigado** desde noviembre de 2026 con el keep-alive de GitHub Actions (ver *Despliegue en producción*). Si el repositorio pasa 60 días sin commits, GitHub desactiva el workflow programado: se reactiva desde la pestaña Actions.
 
-**Modelo de gobernanza (propuesto, a confirmar con jefatura/coordinación):**
-- Dueño funcional del proceso: **División de Laboratorios**.
-- Dueño técnico / custodio: **Oficina Asesora de TIC (OFITIC)** — infraestructura, seguridad (MSPI, Resolución 4352 de 2016), gestor de identidad institucional.
-- Desarrollador/mantenedor: Juan Sebastian Vargas (rol asignado, no dueño de cuentas).
-- Meta: que estas organizaciones pasen a ser de la OFITIC con el mantenedor como administrador.
+**Modelo de gobernanza (decidido, diciembre 2026):**
+- Dueña del proceso: **División de Laboratorios**.
+- Desarrollador y mantenedor: Juan Sebastian Vargas, por encargo de la División.
+  Es **dueño operativo** de las cuentas con su correo institucional, y
+  `laboratorios@unimilitar.edu.co` es **segundo propietario** de cada una (ver
+  *Criterio de titularidad*).
+- **Este proyecto no involucra a otras dependencias técnicas de la universidad**:
+  ni infraestructura, ni correo, ni identidad dependen de ellas. No proponer
+  pasos que requieran pedirles algo.
 
-**Cumplimiento pendiente para "go-live" (entidad pública, Ley 1581 de 2012):** política de tratamiento de datos + autorización (habeas data) en el formulario de reserva, inscripción en el RNBD (SIC), contrato de transmisión internacional (Supabase en EE.UU.) y revisión de seguridad de la OFITIC (MSPI).
+**Cumplimiento pendiente para "go-live" (entidad pública, Ley 1581 de 2012):** se
+gestiona con el **área jurídica / de protección de datos de la UMNG**. La política
+de `/politica-datos` debe remitir a la **política institucional de tratamiento de
+datos** y a su **canal oficial de habeas data**. Además: inscripción en el RNBD
+(SIC) si aplica y contrato de transmisión internacional (Supabase en EE.UU.).
 
 > **Nota de alcance tras el rediseño:** ya no se guardan contraseñas de estudiantes,
 > pero **sí datos personales** (nombre, correo, código) en la tabla `students`. La
@@ -504,10 +534,11 @@ navegador: si el celular se apaga a mitad de práctica, lo registrado ya está a
 SPF y MX. Región São Paulo. Remitente:
 `Laboratorios UMNG <laboratorios@labs.innovalaboratories.org>`.
 
-> **Por qué un dominio propio y no el institucional:** la OFITIC no había
-> publicado los registros en `unimilitar.edu.co`, y eso bloqueaba el piloto. Es
-> **un puente, no el destino**: cuando la UMNG publique los suyos, migrar es
-> agregar ese dominio en Resend y cambiar `EMAIL_FROM`. Nada de código.
+> **El dominio es `innovalaboratories.org` y se queda así** (decisión de
+> diciembre de 2026). Enviar desde `unimilitar.edu.co` habría exigido publicar
+> registros en el DNS de la universidad, y el proyecto no depende de nadie fuera
+> de la División. Lo pendiente es que el dominio cumpla el *Criterio de
+> titularidad* (institucional del mantenedor + `laboratorios@`).
 
 ### Los tres correos
 
@@ -696,8 +727,28 @@ Dos detalles que rompen cosas en silencio:
 > publicarlo se auditó todo el historial: cero claves, ningún `.env` commiteado
 > jamás, y se retiró un código de carné real que figuraba como ejemplo.
 > Los términos del plan Hobby restringen a uso personal no comercial, y una
-> plataforma institucional está en zona gris — es una razón más para migrar a
-> una cuenta institucional.
+> plataforma institucional está en zona gris.
+
+> **Repo público por ahora**, porque Vercel Hobby no despliega repos privados
+> de una organización de GitHub. Mientras sea público: **nunca subir `.env`,
+> llaves, datos de estudiantes ni documentos internos.** Plan: pasarlo a
+> privado con despliegue por GitHub Actions (ver *Próximo paso sugerido*).
+
+**Variables de entorno de producción** (solo los nombres; los valores viven en
+Vercel y en `.env.local`, nunca aquí). Es lo que hay que cargar para recrear el
+proyecto de Vercel desde cero; detalle de entornos en *Variables de entorno*:
+
+| Variable | Entornos en Vercel |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Production (Preview por verificar) |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Production (falta Preview) |
+| `NEXT_PUBLIC_SITE_URL` | Production + Preview |
+| `EMAIL_FROM` | Production + Preview |
+| `RESEND_API_KEY` | **solo Production** |
+
+`DEV_ORIGINS` es solo de desarrollo y no va en Vercel. Aparte, el keep-alive de
+GitHub Actions usa dos *secrets* del repositorio: `SUPABASE_URL` y
+`SUPABASE_ANON_KEY`.
 
 **El dominio de la app y el del remitente son el mismo a propósito.** Antes la
 app vivía en `paginadivlab.vercel.app` y los correos salían de
@@ -806,14 +857,15 @@ migración que las corrigió.
    - **Carpeta de Spam de Gmail**: la ve el propio destinatario (estudiante o
      laboratorista). Si está ahí, marcar **"No es spam"** ayuda a que los
      siguientes lleguen a la bandeja.
-   - **Cuarentena administrativa de Google Workspace**: **solo la ve la OFITIC**
-     desde la consola de administración de Google (Gmail → configuración de
-     spam). El destinatario no tiene forma de saber que su correo está ahí.
+   - **Cuarentena administrativa de Google Workspace**: solo la ve el
+     administrador del Workspace de la universidad. El proyecto **no gestiona
+     nada allí** (ver *Modelo de gobernanza*).
 
-   La gestión más liviana con la OFITIC no es delegar DNS sino pedir que
-   `labs.innovalaboratories.org` entre en la **lista de remitentes aprobados**
-   de la configuración de spam de Gmail en esa misma consola. Es un ajuste de
-   minutos.
+   **Cómo se resuelve:** el destinatario marca **"No es spam"**, y la reputación
+   del dominio mejora con el uso. Con la aprobación automática (`0032`) el
+   correo **ya no es crítico**: la confirmación y las instrucciones se ven en
+   pantalla y en `/consulta`, y la cancelación por el laboratorio también queda
+   en `/consulta` con su motivo.
 
 10. **Probar desde el celular: la página carga pero nada responde.** Next.js 16
    bloquea `/_next/*` cuando `next dev` se abre desde un origen distinto de
@@ -1006,20 +1058,32 @@ confirma que Excel lo aceptará.
 
 **Deuda técnica conocida:**
 
-- **Dominio no institucional**: `innovalaboratories.org` está registrado a título
-  personal. Renovación automática activa, pero depende de una persona — el mismo
-  riesgo que se corrigió al migrar GitHub y Supabase a la organización.
-- **Cuenta de Vercel personal**, con el correo institucional solo como
-  secundario. Es la última pieza sin pasar a la organización.
-- **Los correos llegan a cuarentena en `unimilitar.edu.co`.** Resend los marca
-  *Delivered* y el filtro institucional los retiene: dominio de semanas, sin
-  reputación. Ver la trampa 9. Camino corto: pedir a la OFITIC que lo agregue a
-  los remitentes aprobados de Gmail en la consola de administración de Google
-  Workspace. Camino de fondo: migrar al dominio institucional.
+- **Respaldo institucional.** Hoy el proyecto depende de una persona. Falta:
+  - **Oficio de la jefatura de la División** que deje por escrito que la UMNG es
+    la responsable del tratamiento y que el mantenedor es desarrollador por
+    encargo.
+  - **Cuentas según el *Criterio de titularidad***: agregar
+    `laboratorios@unimilitar.edu.co` como segundo propietario en GitHub,
+    Supabase y el dominio (este último, además, pasarlo a la cuenta
+    institucional del mantenedor). **Vercel no lleva segundo propietario**:
+    no guarda nada irrecuperable y se recrea conectando el repo y cargando las
+    variables de *Despliegue en producción*. Solo falta cambiar su correo de
+    inicio de sesión a la institucional del mantenedor y quitar el Gmail
+    personal.
+  - **Copia de seguridad semanal** de la base: el plan Free de Supabase **no
+    tiene backups automáticos**. Se guarda en el Drive de `laboratorios@`,
+    **nunca en GitHub** (repositorio público) **ni en un PC personal**.
+  - **Política de conservación** de los datos de estudiantes: cuánto tiempo se
+    guardan y cómo se eliminan.
+- **Correos en spam en `unimilitar.edu.co`.** Resend los marca *Delivered* y
+  Gmail los clasifica como spam: dominio de semanas, sin reputación. Ver la
+  trampa 9. Se resuelve con "No es spam" por parte del destinatario; con la
+  aprobación automática el correo ya no es crítico.
 - **Revisión jurídica de la política**: `/politica-datos` (versión 1.1) nombra al
-  responsable en genérico y **debe aprobarlo el área de protección de datos**.
-  Falta confirmar que el buzón de habeas data en `lib/politica-datos.ts` exista y
-  lo atienda alguien, e inscribir la base en el RNBD si aplica.
+  responsable en genérico y **debe aprobarla el área jurídica / de protección de
+  datos de la UMNG**. Debe remitir a la política institucional de tratamiento de
+  datos y a su canal oficial de habeas data (hoy `lib/politica-datos.ts` apunta a
+  un buzón por confirmar). Inscribir la base en el RNBD si aplica.
 - **Recuperación de contraseña**: no hay pantalla. Si un laboratorista olvida la
   suya, se resuelve por SQL (`update auth.users set encrypted_password = crypt(...)`).
 - **No hay UI para gestionar materias ni carreras**: se añaden por migración. El
@@ -1091,10 +1155,20 @@ documentación. Después, evaluar que la portada del laboratorista sea "Hoy"
 **Login con Google** (en pausa desde diciembre de 2026): plan hecho, sin código.
 El dominio está **confirmado como Google Workspace** (MX `aspmx.l.google.com`,
 verificado con `nslookup`), así que el proveedor Google de Supabase Auth con
-`hd: 'unimilitar.edu.co'` aplica a las cuentas institucionales. Sigue en pie el
-riesgo de que el administrador de Workspace bloquee apps de terceros: conviene
-que el proyecto de Google Cloud viva en la organización de la UMNG y que la
-pantalla de consentimiento sea **Interna**.
+`hd: 'unimilitar.edu.co'` aplica a las cuentas institucionales. Plan, sin
+depender de nadie fuera de la División:
+
+- Proyecto de Google Cloud creado con la cuenta institucional del mantenedor
+  (`juans.vargas@unimilitar.edu.co`, dueño), con `laboratorios@unimilitar.edu.co`
+  agregada como **segundo Propietario**. Nunca con una cuenta personal.
+- Pantalla de consentimiento **Externa** y **publicada** (no en modo Testing,
+  que limita a usuarios de prueba y caduca los tokens).
+- Solo los alcances `openid`, `email` y `profile`: no son sensibles, así que no
+  hace falta la verificación de Google.
+- `hd` es solo una pista: el dominio se valida en el servidor.
+- **Si Google responde `admin_policy_enforced`** (el Workspace de la universidad
+  bloquea apps de terceros), plan B: **restablecimiento de contraseña desde el
+  panel del jefe**, y se sigue con usuario y contraseña.
 
 **Operativo (lo que bloquea el piloto hoy):** que cada laboratorio con oferta
 académica tenga **laboratorista asignado y bloques publicados**. Sin bloques el
@@ -1102,14 +1176,19 @@ estudiante llega al calendario y lo ve vacío; sin laboratorista asignado nadie
 recibe los avisos. `supabase/pruebas/diagnostico_correos.sql` dice cuáles están
 a medio configurar.
 
-**Entregabilidad:** pedir a la OFITIC que agregue `labs.innovalaboratories.org` a
-los remitentes aprobados de Gmail (consola de administración de Google
-Workspace → configuración de spam) y que revise la cuarentena administrativa.
-Es una gestión mucho más liviana que delegar DNS y resuelve el problema de
-inmediato.
+**Entregabilidad:** sin gestiones externas. Pedir a los laboratoristas y
+estudiantes del piloto que, si el correo llega a Spam, lo marquen **"No es
+spam"**. Con la aprobación automática el flujo no depende del correo.
+
+**Repositorio privado:** pasar `divlab-umng/paginadivlab` a privado y desplegar
+desde GitHub Actions con la CLI de Vercel (`vercel deploy --prod` con un token
+guardado como *secret*), ya que Vercel Hobby no despliega repos privados de una
+organización por la integración de Git. Mientras tanto, rige la regla del repo
+público de *Despliegue en producción*.
 
 **Producto:** UI para que el jefe gestione materias y carreras (hoy solo por
-migración), pantalla de recuperación de contraseña, y generar los tipos de la BD.
+migración) y generar los tipos de la BD. (La recuperación de contraseña está en
+*En cola*.)
 
 **Walk-in, mejoras identificadas:**
 
@@ -1122,7 +1201,18 @@ migración), pantalla de recuperación de contraseña, y generar los tipos de la
   la franja. Con el volumen del piloto no molesta; a escala convendría una
   limpieza automática.
 
-**Institucional:** aprobación de la política por protección de datos, pasar la
-cuenta de Vercel a la organización, y retomar la solicitud a la OFITIC para
-migrar al dominio institucional — con lo que además desaparecería el problema de
-cuarentena.
+**Institucional:** aprobación de la política por el área jurídica / de
+protección de datos de la UMNG, y el *Respaldo institucional* de la deuda
+técnica (oficio de la jefatura, cuentas según el *Criterio de titularidad*,
+copia semanal en el Drive de `laboratorios@`, política de conservación).
+
+### En cola (después de lo actual)
+
+- **Login con Google + recuperación de contraseña completa**: restablecimiento
+  por correo (SMTP de Resend en Supabase Auth), respaldo desde el panel del jefe
+  y pantalla **"Cambiar mi contraseña"** para el personal con sesión.
+- **Rediseño visual de `/reservar`, `/consulta` y la confirmación** según la
+  nueva portada **RESERVA LAB**. Va **después** de las piezas 3–7 de la
+  aprobación automática, no antes.
+- **Cartel del QR de práctica libre** (`/entrada/<LAB>`), distinto del QR de
+  reserva: limpio y con un mensaje claro de para qué sirve.
