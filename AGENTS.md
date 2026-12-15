@@ -797,13 +797,23 @@ migración que las corrigió.
    que el servidor del destinatario aceptó el mensaje (`250 OK`). Lo que pase
    después —bandeja, spam o cuarentena— lo decide `unimilitar.edu.co` y no deja
    rastro en Resend. Si un laboratorista dice que no le llegó y Resend marca
-   *Delivered*, el problema está **dentro** de la universidad: revisar la
-   cuarentena de Microsoft 365 (`security.microsoft.com/quarantine`), que es
-   distinta de la carpeta de correo no deseado.
+   *Delivered*, el problema está **dentro** de la universidad.
+
+   **`unimilitar.edu.co` usa Google Workspace** (verificado con `nslookup` en
+   diciembre de 2026: MX `aspmx.l.google.com` y alternos), no Microsoft 365.
+   Hay dos lugares donde puede quedar el correo:
+
+   - **Carpeta de Spam de Gmail**: la ve el propio destinatario (estudiante o
+     laboratorista). Si está ahí, marcar **"No es spam"** ayuda a que los
+     siguientes lleguen a la bandeja.
+   - **Cuarentena administrativa de Google Workspace**: **solo la ve la OFITIC**
+     desde la consola de administración de Google (Gmail → configuración de
+     spam). El destinatario no tiene forma de saber que su correo está ahí.
 
    La gestión más liviana con la OFITIC no es delegar DNS sino pedir que
-   `labs.innovalaboratories.org` entre en la lista de remitentes permitidos del
-   filtro institucional. Es una entrada en Exchange, cosa de minutos.
+   `labs.innovalaboratories.org` entre en la **lista de remitentes aprobados**
+   de la configuración de spam de Gmail en esa misma consola. Es un ajuste de
+   minutos.
 
 10. **Probar desde el celular: la página carga pero nada responde.** Next.js 16
    bloquea `/_next/*` cuando `next dev` se abre desde un origen distinto de
@@ -1004,7 +1014,8 @@ confirma que Excel lo aceptará.
 - **Los correos llegan a cuarentena en `unimilitar.edu.co`.** Resend los marca
   *Delivered* y el filtro institucional los retiene: dominio de semanas, sin
   reputación. Ver la trampa 9. Camino corto: pedir a la OFITIC que lo agregue a
-  remitentes permitidos. Camino de fondo: migrar al dominio institucional.
+  los remitentes aprobados de Gmail en la consola de administración de Google
+  Workspace. Camino de fondo: migrar al dominio institucional.
 - **Revisión jurídica de la política**: `/politica-datos` (versión 1.1) nombra al
   responsable en genérico y **debe aprobarlo el área de protección de datos**.
   Falta confirmar que el buzón de habeas data en `lib/politica-datos.ts` exista y
@@ -1078,6 +1089,12 @@ documentación. Después, evaluar que la portada del laboratorista sea "Hoy"
 (sesiones del día, asistencia y escáner) en vez de la bandeja.
 
 **Login con Google** (en pausa desde diciembre de 2026): plan hecho, sin código.
+El dominio está **confirmado como Google Workspace** (MX `aspmx.l.google.com`,
+verificado con `nslookup`), así que el proveedor Google de Supabase Auth con
+`hd: 'unimilitar.edu.co'` aplica a las cuentas institucionales. Sigue en pie el
+riesgo de que el administrador de Workspace bloquee apps de terceros: conviene
+que el proyecto de Google Cloud viva en la organización de la UMNG y que la
+pantalla de consentimiento sea **Interna**.
 
 **Operativo (lo que bloquea el piloto hoy):** que cada laboratorio con oferta
 académica tenga **laboratorista asignado y bloques publicados**. Sin bloques el
@@ -1086,8 +1103,10 @@ recibe los avisos. `supabase/pruebas/diagnostico_correos.sql` dice cuáles está
 a medio configurar.
 
 **Entregabilidad:** pedir a la OFITIC que agregue `labs.innovalaboratories.org` a
-los remitentes permitidos del filtro institucional. Es una gestión mucho más
-liviana que delegar DNS y resuelve el problema de inmediato.
+los remitentes aprobados de Gmail (consola de administración de Google
+Workspace → configuración de spam) y que revise la cuarentena administrativa.
+Es una gestión mucho más liviana que delegar DNS y resuelve el problema de
+inmediato.
 
 **Producto:** UI para que el jefe gestione materias y carreras (hoy solo por
 migración), pantalla de recuperación de contraseña, y generar los tipos de la BD.
